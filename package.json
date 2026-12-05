@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "typecheck": "tsc --noEmit",
     "start": "lite-server",
     "build": "webpack",
     "build-prod": "webpack --config webpack.config.prod.js"
@@ -20,10 +20,11 @@
   },
   "homepage": "https://github.com/dvaruas/slowlystamps#readme",
   "devDependencies": {
+    "@swc/core": "^1.16.30",
     "lite-server": "^2.6.1",
-    "ts-loader": "^9.5.4",
-    "typescript": "^5.9.3",
+    "swc-loader": "^0.2.7",
+    "typescript": "^7.0.2",
     "webpack": "^5.104.1",
-    "webpack-cli": "^6.0.1"
+    "webpack-cli": "^7.0.1"
   }
 }

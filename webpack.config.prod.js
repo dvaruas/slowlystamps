@@ -6,14 +6,26 @@ module.exports = {
   output: {
     filename: "script.js",
     path: path.resolve(__dirname, "static"),
+    clean: false,
   },
   devtool: false,
   module: {
     rules: [
       {
         test: /\.ts$/,
-        use: "ts-loader",
         exclude: /node_modules/,
+        use: {
+          loader: "swc-loader",
+          options: {
+            sourceMaps: false,
+            jsc: {
+              parser: {
+                syntax: "typescript",
+              },
+              target: "es2022",
+            },
+          },
+        },
       },
     ],
   },
