@@ -1,27 +1,54 @@
 name: Update Stamp Assets
+
 on:
   schedule:
     # Runs everyday at 9:27 UTC
     - cron: "27 9 * * *"
   workflow_dispatch:
 
+# Grant write access to push commits back to the repo
+permissions:
+  contents: write
+
+# Prevent overlapping runs from causing git conflicts
+concurrency:
+  group: update-stamp-assets
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python & cache dependencies
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: "pip"
+          cache-dependency-path: "src/pyservice/requirements.txt"
 
       - name: Install requirements and run pyservice
         working-directory: ./src/pyservice
         run: |
-          pip3 install -r requirements.txt
-          python3 main.py
-      
-      - name: Commit all changes in assets
-        working-directory: ./static/assets
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          python main.py
+
+      - name: Commit and push asset changes
         run: |
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git config --global user.name "github-actions[bot]"
-          git diff-index --quiet HEAD || \
-            (git add -A && git commit -am 'auto-updated assets' \
-            --allow-empty && git push -f);
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # Stage only the assets directory (including new untracked files)
+          git add static/assets/
+
+          # Check if anything is actually staged before committing
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(assets): auto-updated stamp assets"
+            git pull --rebase
+            git push
+          else
+            echo "No asset changes detected."
+          fi
