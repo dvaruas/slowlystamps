@@ -24,12 +24,12 @@ if __name__ == "__main__":
         with urllib.request.urlopen(
             urllib.request.Request(
                 INFO_URL,
-                headers={"User-Agent": "python3"},
+                headers={"User-Agent": "curl/8.18.0"},
             )
         ) as fr:
             stamps_data = json.load(fr)
     except HTTPError as e:
-        sys.exit("error while fetching JSON data: {}".format(e))
+        sys.exit(f"error while fetching JSON data: {e}")
 
     # For each of the stamps, convert, resize and then save them
     for stamp_info in stamps_data["items"]:
@@ -39,7 +39,7 @@ if __name__ == "__main__":
 
         stamp_file_path = os.path.join(
             ASSETS_DIRPATH,
-            "{}.webp".format(stamp_slug),
+            f"{stamp_slug}.webp",
         )
         if os.path.exists(stamp_file_path):
             # If a file already exists, we don't need to download it again
@@ -58,16 +58,14 @@ if __name__ == "__main__":
                     reducing_gap=3.0,
                 ).save(stamp_file_path, format="webp", quality=100)
         except HTTPError as e:
-            sys.exit("error fetching image for '{}': {}".format(stamp_slug, e))
+            sys.exit(f"error fetching image for '{stamp_slug}': {e}")
         except ConnectionRefusedError as e:
-            sys.exit("error fetching image for '{}': {}".format(stamp_slug, e))
+            sys.exit(f"error fetching image for '{stamp_slug}': {e}")
 
     if did_anything_change:
         with open(INFO_FILEPATH, "w") as fw:
             json.dump(stamps_data, fw)
 
     print(
-        "Script completed successfully. Changes detected status : {}".format(
-            did_anything_change
-        )
+        f"Script completed successfully. Changes detected status : {did_anything_change}"
     )
