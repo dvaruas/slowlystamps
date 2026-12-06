@@ -1,71 +1,89 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = [
+#     "pillow>=13.0.0",
+# ]
+# ///
+
+import argparse
 import json
-import os
+import shutil
 import sys
 import urllib.request
-from urllib.error import HTTPError
+from pathlib import Path
+from typing import Any
+from urllib.error import URLError
 from urllib.parse import quote
 
-from consts import ASSETS_DIRPATH, IMAGE_FMT_URL, INFO_FILEPATH, INFO_URL
 from PIL import Image
 
-# Toggle this if we want to cleanup whatever we have and start afresh
-DO_CLEANUP = False
+ASSETS_DIR = Path(__file__).resolve().parents[2] / "static" / "assets"
+INFO_URL = "https://api.getslowly.com/slowly"
+INFO_FILEPATH = ASSETS_DIR / "slowly.json"
+IMAGE_BASE_URL = "https://static.slowly.app/stamp"
 
-if __name__ == "__main__":
-    if DO_CLEANUP:
-        # Remove everything in the assets directory
-        for file_name in os.listdir(ASSETS_DIRPATH):
-            os.remove(os.path.join(ASSETS_DIRPATH, file_name))
 
-    stamps_data = None
-    did_anything_change = False
+def fetch_stamps_metadata() -> dict[str, Any]:
+    """Fetches the main JSON payload of stamps."""
+    req = urllib.request.Request(INFO_URL, headers={"User-Agent": "curl/8.18.0"})
+    with urllib.request.urlopen(req) as response:
+        return json.load(response)
+
+
+def download_and_convert_stamp(url: str, dest_path: Path) -> None:
+    """Downloads a PNG stamp, resizes it, and saves it as WebP."""
+    with urllib.request.urlopen(url) as response, Image.open(response) as img:
+        img.resize(
+            size=(180, 180),
+            resample=Image.Resampling.LANCZOS,
+            reducing_gap=3.0,
+        ).save(dest_path, format="webp", quality=100)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Fetch and convert Slowly stamp assets."
+    )
+    parser.add_argument(
+        "--cleanup",
+        action="store_true",
+        help="Delete existing assets before downloading.",
+        default=False,
+    )
+    args = parser.parse_args()
+
+    if args.cleanup and ASSETS_DIR.exists():
+        shutil.rmtree(ASSETS_DIR)
+    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 
     try:
-        with urllib.request.urlopen(
-            urllib.request.Request(
-                INFO_URL,
-                headers={"User-Agent": "curl/8.18.0"},
-            )
-        ) as fr:
-            stamps_data = json.load(fr)
-    except HTTPError as e:
-        sys.exit(f"error while fetching JSON data: {e}")
+        stamps_data = fetch_stamps_metadata()
+    except (URLError, json.JSONDecodeError) as e:
+        sys.exit(f"Error while fetching or parsing JSON data: {e}")
 
-    # For each of the stamps, convert, resize and then save them
-    for stamp_info in stamps_data["items"]:
-        stamp_slug: str = stamp_info["slug"]
-        if stamp_slug == "":
+    did_anything_change = False
+
+    for stamp_info in stamps_data.get("items", []):
+        stamp_slug = stamp_info.get("slug", "").strip()
+        if not stamp_slug:
             continue
 
-        stamp_file_path = os.path.join(
-            ASSETS_DIRPATH,
-            f"{stamp_slug}.webp",
-        )
-        if os.path.exists(stamp_file_path):
-            # If a file already exists, we don't need to download it again
+        stamp_file_path = ASSETS_DIR / f"{stamp_slug}.webp"
+        if stamp_file_path.exists():
             continue
 
-        # At least one new file has been detected. This signifies we have some
-        # new information at hand
         did_anything_change = True
+        image_url = f"{IMAGE_BASE_URL}/{quote(stamp_slug)}.png"
 
         try:
-            with urllib.request.urlopen(IMAGE_FMT_URL.format(quote(stamp_slug))) as fr:
-                img = Image.open(fr)
-                img.resize(
-                    size=(180, 180),
-                    resample=Image.LANCZOS,
-                    reducing_gap=3.0,
-                ).save(stamp_file_path, format="webp", quality=100)
-        except HTTPError as e:
-            sys.exit(f"error fetching image for '{stamp_slug}': {e}")
-        except ConnectionRefusedError as e:
-            sys.exit(f"error fetching image for '{stamp_slug}': {e}")
+            download_and_convert_stamp(image_url, stamp_file_path)
+        except (URLError, OSError) as e:
+            sys.exit(f"Error processing image for '{stamp_slug}': {e}")
 
     if did_anything_change:
-        with open(INFO_FILEPATH, "w") as fw:
-            json.dump(stamps_data, fw)
+        INFO_FILEPATH.write_text(
+            json.dumps(stamps_data, indent=2),
+            encoding="utf-8",
+        )
 
-    print(
-        f"Script completed successfully. Changes detected status : {did_anything_change}"
-    )
+    print(f"Script completed successfully. Changes detected: {did_anything_change}")
