@@ -87,3 +87,7 @@ def main() -> None:
         )
 
     print(f"Script completed successfully. Changes detected: {did_anything_change}")
+
+
+if __name__ == "__main__":
+    main()
