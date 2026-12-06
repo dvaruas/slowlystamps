@@ -2,8 +2,8 @@ name: Update Stamp Assets
 
 on:
   schedule:
-    # Runs everyday at 9:27 UTC
-    - cron: "27 9 * * *"
+    # Runs daily at 03:43 UTC
+    - cron: "43 3 * * *"
   workflow_dispatch:
 
 # Grant write access to push commits back to the repo
@@ -22,19 +22,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up Python & cache dependencies
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-          cache: "pip"
-          cache-dependency-path: "src/pyservice/requirements.txt"
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10
 
-      - name: Install requirements and run pyservice
+      - name: run pyservice script
         working-directory: ./src/pyservice
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          python main.py
+          uv run --locked main.py
 
       - name: Commit and push asset changes
         run: |
