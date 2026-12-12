@@ -7,6 +7,7 @@
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import urllib.request
@@ -21,6 +22,14 @@ ASSETS_DIR = Path(__file__).resolve().parents[2] / "static" / "assets"
 INFO_URL = "https://api.getslowly.com/slowly"
 INFO_FILEPATH = ASSETS_DIR / "slowly.json"
 IMAGE_BASE_URL = "https://static.slowly.app/stamp"
+
+
+def set_github_output(name: str, value: bool) -> None:
+    output_file = os.getenv("GITHUB_OUTPUT")
+    if not output_file:
+        return
+    with open(output_file, "a", encoding="utf-8") as f:
+        f.write(f"{name}={str(value).lower()}\n")
 
 
 def fetch_stamps_metadata() -> dict[str, Any]:
@@ -87,6 +96,7 @@ def main() -> None:
         )
 
     print(f"Script completed successfully. Changes detected: {did_anything_change}")
+    set_github_output("changed", did_anything_change)
 
 
 if __name__ == "__main__":
